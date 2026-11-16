@@ -60,7 +60,7 @@ the same extension inside a directory named `<cookbook_filename>.d/`.
 [licence_url]: https://yamk.readthedocs.io/en/stable/LICENSE/
 [codecov_badge]: https://codecov.io/github/spapanik/yamk/graph/badge.svg?token=Q20F84BW72
 [codecov_url]: https://codecov.io/github/spapanik/yamk
-[readthedocs_badge]: https://readthedocs.org/projects/yamk/badge/?version=latest
+[readthedocs_badge]: https://app.readthedocs.org/projects/yamk/badge/?version=latest
 [readthedocs_url]: https://yamk.readthedocs.io/en/latest/
 [pypi_badge]: https://img.shields.io/pypi/v/yamk
 [pypi_url]: https://pypi.org/project/yamk
