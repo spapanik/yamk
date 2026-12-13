@@ -55,7 +55,7 @@ dev = [
 lint = [
     "mypy~=2.4",                     # Keep mypy for CI/CD
     "ruff~=0.16",
-    "ty~=0.0.89",
+    "ty~=1.0",
     { include-group = "test_core" },
 ]
 test = [

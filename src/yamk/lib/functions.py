@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from functools import reduce
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 if TYPE_CHECKING:
@@ -141,15 +140,14 @@ class Substitute(Function):
 class Merge(Function):
     name = "merge"
 
-    @staticmethod
-    def _as_list(obj: T | list[T]) -> list[T]:
-        return obj if isinstance(obj, list) else [obj]
-
-    def _concat(self, x: T | list[T], y: T | list[T]) -> list[T]:
-        return self._as_list(x) + self._as_list(y)
-
     def __call__(self, *args: T | list[T]) -> list[T]:
-        return reduce(self._concat, args, [])
+        merged: list[T] = []
+        for arg in args:
+            if isinstance(arg, list):
+                merged.extend(arg)
+            else:
+                merged.append(arg)
+        return merged
 
 
 functions = {function.name: function for function in Function.__subclasses__()}
