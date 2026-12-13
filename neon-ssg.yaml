@@ -1,0 +1,23 @@
+site:
+  name: yamk
+content:
+  include:
+    - src: ../LICENSE.md
+      as: LICENSE.md
+  nav:
+    - Home: README.md
+    - Installation: installation.md
+    - Terminology: terminology.md
+    - Usage:
+        - usage/index.md
+        - Interface: usage/cli.md
+        - Key options: usage/keys.md
+    - About:
+        - License: LICENSE.md
+        - Changelog: CHANGELOG.md
+        - Code of Conduct: CODE_OF_CONDUCT.md
+repo:
+  url: https://github.com/spapanik/yamk
+theme:
+  logo: logo.png
+  favicon: logo.png

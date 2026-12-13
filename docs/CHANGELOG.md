@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Fixed timing reports crashing when output is redirected or no terminal is available
 - Fixed missing `$globals.version` raising a bare `KeyError` instead of a clear error message
 - Fixed extra carriage returns in verbose target output on Windows
+- Fixed existence checks to compare standard error with the configured
+  `stderr` value.
+- Fixed `merge()` to return a list when called with zero or one argument.
 
 ## [8.1.2] - 2024-10-18
 

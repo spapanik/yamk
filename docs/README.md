@@ -1,4 +1,4 @@
-![yamk logo: a neon cyberpunk yam with a terminal prompt](assets/logo.png)
+![yamk logo: a neon cyberpunk yam with a terminal prompt](assets/img/logo.png)
 
 # yam: yet another make
 
