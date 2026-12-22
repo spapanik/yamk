@@ -4,10 +4,10 @@
 
 [![build][build_badge]][build_url]
 [![lint][lint_badge]][lint_url]
-[![tests][tests_badge]][tests_url]
+[![test][test_badge]][test_url]
+[![docs][docs_badge]][docs_url]
 [![license][licence_badge]][licence_url]
 [![codecov][codecov_badge]][codecov_url]
-[![readthedocs][readthedocs_badge]][readthedocs_url]
 [![pypi][pypi_badge]][pypi_url]
 [![downloads][pepy_badge]][pepy_url]
 [![build automation: yam][yam_badge]][yam_url]
@@ -54,14 +54,14 @@ the same extension inside a directory named `<cookbook_filename>.d/`.
 [build_url]: https://github.com/spapanik/yamk/actions/workflows/build.yml
 [lint_badge]: https://github.com/spapanik/yamk/actions/workflows/lint.yml/badge.svg
 [lint_url]: https://github.com/spapanik/yamk/actions/workflows/lint.yml
-[tests_badge]: https://github.com/spapanik/yamk/actions/workflows/tests.yml/badge.svg
-[tests_url]: https://github.com/spapanik/yamk/actions/workflows/tests.yml
+[test_badge]: https://github.com/spapanik/yamk/actions/workflows/test.yml/badge.svg
+[test_url]: https://github.com/spapanik/yamk/actions/workflows/test.yml
+[docs_badge]: https://github.com/spapanik/yamk/actions/workflows/pages.yml/badge.svg
+[docs_url]: https://github.com/spapanik/yamk/actions/workflows/pages.yml
 [licence_badge]: https://img.shields.io/pypi/l/yamk
-[licence_url]: https://yamk.readthedocs.io/en/stable/LICENSE/
+[licence_url]: https://spapanik.github.io/yamk/LICENSE/
 [codecov_badge]: https://codecov.io/github/spapanik/yamk/graph/badge.svg?token=Q20F84BW72
 [codecov_url]: https://codecov.io/github/spapanik/yamk
-[readthedocs_badge]: https://app.readthedocs.org/projects/yamk/badge/?version=latest
-[readthedocs_url]: https://yamk.readthedocs.io/en/latest/
 [pypi_badge]: https://img.shields.io/pypi/v/yamk
 [pypi_url]: https://pypi.org/project/yamk
 [pepy_badge]: https://pepy.tech/badge/yamk
@@ -70,5 +70,5 @@ the same extension inside a directory named `<cookbook_filename>.d/`.
 [yam_url]: https://github.com/spapanik/yamk
 [ruff_badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/charliermarsh/ruff/main/assets/badge/v1.json
 [ruff_url]: https://github.com/charliermarsh/ruff
-[Documentation]: https://yamk.readthedocs.io/en/stable/
-[Changelog]: https://yamk.readthedocs.io/en/stable/CHANGELOG/
+[Documentation]: https://spapanik.github.io/yamk/
+[Changelog]: https://spapanik.github.io/yamk/CHANGELOG/

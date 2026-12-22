@@ -106,6 +106,29 @@ forced-separate = [
 ]
 split-on-trailing-comma = false
 
+[tool.ty.rules]
+blanket-ignore-comment = "warn"
+disjoint-cast = "warn"
+division-by-zero = "warn"
+dynamic-function-decorator-return = "warn"
+invalid-legacy-positional-parameter = "warn"
+mismatched-enum-name = "warn"
+mismatched-namedtuple-name = "warn"
+mismatched-sentinel-name = "warn"
+missing-direct-dependency = "warn"
+missing-override-decorator = "ignore"  # upgrade: py312
+missing-type-argument = "warn"
+non-exhaustive-match = "warn"
+possibly-missing-attribute = "warn"
+possibly-missing-import = "warn"
+possibly-unresolved-reference = "warn"
+redundant-condition-strict = "warn"
+truthiness-test-of-none-union = "warn"
+unsound-assignment = "warn"
+unsound-return = "warn"
+unsound-yield = "warn"
+unsupported-dynamic-base = "warn"
+
 [tool.pytest]
 minversion = "9.0"
 strict = true

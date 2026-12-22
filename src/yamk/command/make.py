@@ -93,6 +93,7 @@ class MakeCommand:
 
         a, b = 1, 1
         stopwatch = Stopwatch()
+        i = 0
         for i in range(self.retries + 1):
             with stopwatch:
                 result = subprocess.run(  # noqa: PLW1510, S603

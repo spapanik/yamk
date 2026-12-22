@@ -52,7 +52,7 @@ def runner_exit_failure() -> mock.MagicMock:
 def get_make_command(
     target: str, cookbook_name: str | None = None, **kwargs: Unpack[MakeCommandArgs]
 ) -> MakeCommand:
-    if cookbook_name:
+    if bool(cookbook_name):
         kwargs["cookbook"] = TEST_DATA_ROOT.joinpath(cookbook_name)
 
     make_args = DEFAULT_VALUES.copy()

@@ -184,7 +184,7 @@ def test_flatten_vars_raises_on_dotted_var() -> None:
 def test_command_report_print(
     success: bool,
     retries: int,
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     report = CommandReport(
         command="ls", retries=retries, timing=Timing(seconds=1), success=success
@@ -199,7 +199,7 @@ def test_command_report_print(
     "os.get_terminal_size", new=mock.MagicMock(return_value=os.terminal_size((80, 24)))
 )
 def test_print_reports(
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     report = CommandReport(
         command="ls", retries=0, timing=Timing(seconds=1), success=True
@@ -316,7 +316,7 @@ def test_version_comparison(old_version: str, new_version: str) -> None:
 @mock.patch("os.get_terminal_size", side_effect=OSError("not a terminal"))
 def test_print_reports_without_terminal(
     terminal_size: mock.MagicMock,
-    capsys: mock.MagicMock,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     report = CommandReport(
         command="ls", retries=0, timing=Timing(seconds=1), success=True

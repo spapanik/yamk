@@ -10,7 +10,7 @@ COOKBOOK = "arguments.yaml"
 @mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
 def test_make_dry_run(
     runner: mock.MagicMock,
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     make_command = get_make_command(cookbook_name=COOKBOOK, target="echo", dry_run=True)
     make_command.make()
@@ -29,7 +29,7 @@ def test_make_dry_run(
 @mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
 def test_make_verbosity(
     runner: mock.MagicMock,
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
     linesep: str,
 ) -> None:
@@ -72,7 +72,7 @@ def test_make_print_timing_report(
 @mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_failure)
 def test_make_echo_failed_command(
     runner: mock.MagicMock,
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     make_command = get_make_command(cookbook_name=COOKBOOK, target="echo")
     with pytest.raises(SystemExit) as exc_info:
@@ -92,7 +92,7 @@ def test_make_echo_failed_command(
 @mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
 def test_make_echo_in_recipe(
     runner: mock.MagicMock,
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     make_command = get_make_command(cookbook_name=COOKBOOK, target="echo")
     make_command.make()
@@ -158,7 +158,7 @@ def test_timing_report_retry_then_success(
 @mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
 def test_make_echo_in_command(
     runner: mock.MagicMock,
-    capsys: mock.MagicMock,  # upgrade: pytest: check for isatty
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     make_command = get_make_command(cookbook_name=COOKBOOK, target="echo_in_command")
     make_command.make()

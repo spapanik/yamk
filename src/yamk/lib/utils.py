@@ -35,7 +35,7 @@ SUPPORTED_FILE_EXTENSIONS = {
     ".yaml": "yaml",
     ".json": "json",
 }
-FlatVariables = dict[str, Any]  # type: ignore[explicit-any]
+FlatVariables = dict[str, Any]
 Variables = dict[str, FlatVariables]
 
 
@@ -65,7 +65,7 @@ class Recipe:
         self.exists_only = raw_recipe.get("exists_only", False)
         self.keep_ts = raw_recipe.get("keep_ts", False)
         self.existence_check: ExistenceCheck | None = raw_recipe.get("existence_check")
-        if existence_command := raw_recipe.get("existence_command"):
+        if existence_command := raw_recipe.get("existence_command", ""):
             if self.existence_check is None:
                 self.existence_check = {"command": existence_command}
             else:
@@ -125,9 +125,7 @@ class Recipe:
             specified=True,
         )
 
-    def _evaluate(  # type: ignore[explicit-any]
-        self, obj: object, variables: Variables | None = None
-    ) -> Any:  # noqa: ANN401
+    def _evaluate(self, obj: object, variables: Variables | None = None) -> Any:  # noqa: ANN401
         if variables is None:
             variables = self.vars
         flat_vars = flatten_vars(variables, self.base_dir)
@@ -140,16 +138,14 @@ class Recipe:
         if self.existence_check is not None:
             self.existence_check = self._evaluate(self.existence_check)
 
-    def _alias(  # type: ignore[explicit-any]
-        self, alias: str | Literal[False], variables: Variables
-    ) -> Any:  # noqa: ANN401
+    def _alias(self, alias: str | Literal[False], variables: Variables) -> Any:  # noqa: ANN401
         if alias is False:
             return alias
         return self._evaluate(alias, variables)
 
     def _target(self, target: str, variables: Variables) -> str | re.Pattern[str]:
         if not self._specified:
-            target = self._evaluate(target, variables)
+            target = cast("str", self._evaluate(target, variables))
         if not self.phony and not self.alias:
             target = self.base_dir.joinpath(target).as_posix()
         if self.regex and not self._specified:
@@ -168,12 +164,8 @@ class Parser:
             return " ".join(map(str, value))
         return str(value)
 
-    def expand_function(  # type: ignore[explicit-any]
-        self, name: str, args: str
-    ) -> Any:  # noqa: ANN401
-        split_args = shlex.split(args)
-        for i, arg in enumerate(split_args):
-            split_args[i] = self.evaluate(arg)
+    def expand_function(self, name: str, args: str) -> Any:  # noqa: ANN401
+        split_args = [self.evaluate(arg) for arg in shlex.split(args)]
         function = functions[name](self.base_dir)
         return function(*split_args)
 
@@ -190,7 +182,7 @@ class Parser:
             return self._stringify(value[key])
         return f"{'$' * (len(dollars) // 2)}{{{variable}}}"
 
-    def substitute(self, string: str) -> Any:  # type: ignore[explicit-any]  # noqa: ANN401
+    def substitute(self, string: str) -> Any:  # noqa: ANN401
         function = re.fullmatch(FUNCTION, string)
         if function is not None:
             return self.expand_function(**function.groupdict())
@@ -425,13 +417,13 @@ def flatten_vars(variables: Variables, base_dir: Path) -> FlatVariables:
         "env",
         "arg",
     ]
-    output: Variables = {}
+    output: FlatVariables = {}
     strong_keys: set[str] = set()
     for var_type in order:
         var_block = variables.get(var_type, {})
         parser = Parser(output, base_dir)
         for raw_key, raw_value in var_block.items():
-            key = parser.evaluate(raw_key)
+            key = cast("str", parser.evaluate(raw_key))
             key, options = extract_options(key)
             if raw_key.startswith(".") and var_type != "implicit":
                 msg = "Only implicit vars can start with a dot (`.`)"
@@ -453,7 +445,7 @@ def extract_options(string: str) -> tuple[str, set[str]]:
         return string.strip(), set()
 
     options = match["options"]
-    string = match["string"]
+    string = cast("str", match["string"])
     return string, {s.strip() for s in options.split(",")}
 
 

@@ -47,7 +47,7 @@ class CliArgs:
     @staticmethod
     def find_cookbook(directory: str, cookbook: str | None) -> Path:
         absolute_path = Path(directory).absolute()
-        if cookbook:
+        if bool(cookbook):
             return absolute_path.joinpath(cookbook)
 
         candidates = (
