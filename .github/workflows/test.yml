@@ -1,6 +1,4 @@
-name: tests
-permissions:
-  contents: read
+name: test
 
 on:
   push:
@@ -10,12 +8,18 @@ on:
     branches:
       - main
 
+concurrency:
+  group: github-test
+  cancel-in-progress: true
+
 env:
   PYTHONUTF8: 1
 
 jobs:
   unittest-python:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -39,18 +43,4 @@ jobs:
           dependency-group: test
       - name: Test the project
         run: |
-          yam -e tests --cov --cov-report=xml --junitxml=junit.xml -o junit_family=legacy
-      - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v7.0.0
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: spapanik/yamk
-          files: ./coverage.xml
-      - name: Upload test results to Codecov
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@v7.0.0
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: spapanik/yamk
-          report_type: test_results
-          files: ./junit.xml
+          yam -e test --cov

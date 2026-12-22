@@ -14,16 +14,19 @@ runs:
   using: composite
   steps:
     - name: Install the latest version of uv
-      uses: astral-sh/setup-uv@v10.2.0
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         enable-cache: false
         python-version: ${{ inputs.python-version }}
     - name: Install cli tools
       shell: bash
-      run: uv tool install yamk
+      run: |
+        uv tool install yamk
+        uv tool install neon-ssg
     - name: Install dependencies
       if: ${{ inputs.dependency-group != '' }}
       shell: bash
       env:
         UV_GROUPS: --no-dev --group ${{ inputs.dependency-group }}
-      run: yam install
+      run: |
+        yam install

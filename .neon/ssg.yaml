@@ -1,9 +1,14 @@
 site:
   name: yamk
+  url: https://spapanik.github.io/yamk/
+  author: Stephanos Kuma
+  copyright: "© 2026 Stephanos Kuma"
+
 content:
   include:
     - src: ../LICENSE.md
       as: LICENSE.md
+
   nav:
     - Home: README.md
     - Installation: installation.md
@@ -16,8 +21,24 @@ content:
         - License: LICENSE.md
         - Changelog: CHANGELOG.md
         - Code of Conduct: CODE_OF_CONDUCT.md
+
 repo:
-  url: https://github.com/spapanik/yamk
+  url: https://github.com/spapanik/yamk/
+  branch: main
+  edit_path: docs/
+
 theme:
-  logo: logo.png
-  favicon: logo.png
+  name: neon
+
+  icons:
+    repo: github
+
+  features:
+    - code.copy
+    - nav.breadcrumbs
+    - nav.index_pages
+    - nav.back_to_top
+    - nav.tracking
+    - toc.follow
+    - search
+    - content.tooltips

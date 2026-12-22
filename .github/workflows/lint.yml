@@ -1,6 +1,4 @@
 name: lint
-permissions:
-  contents: read
 
 on:
   push:
@@ -10,12 +8,18 @@ on:
     branches:
       - main
 
+concurrency:
+  group: github-lint
+  cancel-in-progress: true
+
 env:
   PYTHONUTF8: 1
 
 jobs:
   lint-python:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -39,4 +43,4 @@ jobs:
           dependency-group: lint
       - name: Lint the project
         run: |
-          yam -e ci-lint
+          yam -e lint

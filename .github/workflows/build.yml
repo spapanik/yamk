@@ -1,6 +1,4 @@
 name: build
-permissions:
-  contents: read
 
 on:
   push:
@@ -10,12 +8,18 @@ on:
     branches:
       - main
 
+concurrency:
+  group: github-build
+  cancel-in-progress: true
+
 env:
   PYTHONUTF8: 1
 
 jobs:
   build-python:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:

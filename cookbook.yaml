@@ -38,15 +38,7 @@ lint:
     - ${RUNNER} uv lock --check
     - ${RUNNER} ty check .
 
-ci-lint:
-  phony: true
-  requires:
-    - lint
-  commands:
-    # Keep mypy for CI/CD
-    - ${RUNNER} mypy .
-
-tests:
+test:
   phony: true
   requires:
     - install
@@ -58,9 +50,20 @@ clean:
   commands:
     - rm -f dist/*
 
+site/:
+  recursive: true
+  requires:
+    - docs
+  commands:
+    - ssg build
+
 uv.lock:
   update: true
   requires:
     - pyproject.toml
   commands:
     - uv lock
+
+docs/:
+  recursive: true
+  exists_only: true
