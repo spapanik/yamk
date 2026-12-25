@@ -197,7 +197,7 @@ class Parser:
                 return self.vars[match["variable"]]
         return re.sub(VAR, self.repl, string)
 
-    def evaluate(self, obj: object) -> Any:  # type: ignore[explicit-any]  # noqa: ANN401
+    def evaluate(self, obj: object) -> Any:  # noqa: ANN401
         if isinstance(obj, str):
             return self.substitute(obj)
         if isinstance(obj, list):
