@@ -23,6 +23,14 @@ class ExistenceCheck(TypedDict, total=False):
     stderr: str | None
 
 
+class RequirementSpec(TypedDict, total=False):
+    target: Required[str]
+    exists_only: bool
+
+
+RawRequirement = str | RequirementSpec
+
+
 class RawRecipe(TypedDict, total=False):
     update: bool
     phony: bool
@@ -34,6 +42,6 @@ class RawRecipe(TypedDict, total=False):
     alias: str
     existence_command: str
     existence_check: ExistenceCheck
-    requires: list[str]
+    requires: list[RawRequirement]
     commands: list[str]
     vars: dict[str, str]

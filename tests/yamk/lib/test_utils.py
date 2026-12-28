@@ -14,10 +14,12 @@ from yamk.lib.utils import (
     Node,
     Parser,
     Recipe,
+    Requirement,
     Version,
     extract_options,
     flatten_vars,
     human_readable_timestamp,
+    parse_requirement,
     print_reports,
 )
 
@@ -328,3 +330,64 @@ def test_print_reports_without_terminal(
     assert "1.00s" in captured.out
     assert captured.err == ""
     terminal_size.assert_called()
+
+
+@pytest.mark.parametrize(
+    ("raw_requirement", "expected"),
+    [
+        ("req", Requirement(target="req", exists_only=None)),
+        ({"target": "req"}, Requirement(target="req", exists_only=None)),
+        (
+            {"target": "req", "exists_only": True},
+            Requirement(target="req", exists_only=True),
+        ),
+        (
+            {"target": "req", "exists_only": False},
+            Requirement(target="req", exists_only=False),
+        ),
+    ],
+)
+def test_parse_requirement(raw_requirement: object, expected: Requirement) -> None:
+    assert parse_requirement(raw_requirement) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw_requirement", "exc_type", "match"),
+    [
+        (
+            {"exists_only": True},
+            ValueError,
+            "Requirement mapping must contain a 'target' key",
+        ),
+        (
+            {"target": "req", "exist_only": True},
+            ValueError,
+            r"Unknown requirement option\(s\): exist_only",
+        ),
+        (
+            {"target": 42},
+            TypeError,
+            "Requirement 'target' must be a string",
+        ),
+        (
+            {"target": "req", "exists_only": "true"},
+            TypeError,
+            "Requirement 'exists_only' must be a boolean",
+        ),
+        (
+            {"target": "req", "exists_only": 1},
+            TypeError,
+            "Requirement 'exists_only' must be a boolean",
+        ),
+        (
+            123,
+            TypeError,
+            "Requirement must be a string or mapping, got int",
+        ),
+    ],
+)
+def test_parse_requirement_invalid(
+    raw_requirement: object, exc_type: type[Exception], match: str
+) -> None:
+    with pytest.raises(exc_type, match=match):
+        parse_requirement(raw_requirement)

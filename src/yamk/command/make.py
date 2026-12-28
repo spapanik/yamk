@@ -18,6 +18,7 @@ from yamk.lib.utils import (
     CommandReport,
     Node,
     Recipe,
+    Requirement,
     Version,
     extract_options,
     human_readable_timestamp,
@@ -161,18 +162,19 @@ class MakeCommand:
             _, target_node = unprocessed.popitem()
             dag.add_node(target_node)
             target_recipe = cast("Recipe", target_node.recipe)
-            target_recipe.requires.reverse()
             for index, raw_requirement in enumerate(target_recipe.requires):
-                recipe = self._extract_recipe(raw_requirement)
+                recipe = self._extract_recipe(raw_requirement.target)
                 if recipe is None:
-                    requirement_path = self._file_path(raw_requirement)
+                    requirement_path = self._file_path(raw_requirement.target)
                     requirement = requirement_path.as_posix()
                     if not requirement_path.exists():
                         msg = f"No recipe to build {requirement}"
                         raise ValueError(msg)
                 else:
                     requirement = cast("str", recipe.target)
-                target_recipe.requires[index] = requirement
+                target_recipe.requires[index] = Requirement(
+                    target=requirement, exists_only=raw_requirement.exists_only
+                )
 
                 if requirement in dag:
                     node = dag[requirement]
@@ -184,7 +186,10 @@ class MakeCommand:
                 else:
                     node = Node(recipe)
                     unprocessed[requirement] = node
-                target_node.add_requirement(node)
+                target_node.add_requirement(
+                    node, exists_only=raw_requirement.exists_only
+                )
+            target_node.requires.reverse()
 
         dag.sort()
         self._mark_unchanged(dag)
@@ -282,19 +287,32 @@ class MakeCommand:
 
         return self._phony_path(node.target)
 
-    def _path_exists(self, node: Node) -> bool:
+    def _path_exists(self, node: Node, *, exists_only: bool) -> bool:
         recipe = node.recipe
         path = self._path(node)
         if recipe is not None and recipe.existence_check:
             if not recipe.phony:
                 msg = "Existence commands need to be phony"
                 raise ValueError(msg)
-            if not recipe.exists_only:
+            if not recipe.exists_only and not exists_only:
                 msg = "Existence commands need exists_only"
                 raise ValueError(msg)
+            if not exists_only:
+                return path.exists() and self._check_command(recipe.existence_check)
             return self._check_command(recipe.existence_check)
 
         return path.exists()
+
+    @staticmethod
+    def _is_exists_only(node: Node, recipe: Recipe) -> bool:
+        if not node.required_by:
+            return recipe.exists_only
+        return all(
+            recipe.exists_only
+            if (edge_exists_only := parent.requirement_exists_only.get(node)) is None
+            else edge_exists_only
+            for parent in node.required_by
+        )
 
     def _should_build(self, node: Node) -> tuple[bool, float]:
         recipe = node.recipe
@@ -305,9 +323,10 @@ class MakeCommand:
             return True, float("inf")
         if recipe.phony and recipe.target in self.up_to_date:
             return False, float("inf")
-        if not self._path_exists(node):
+        exists_only = self._is_exists_only(node, recipe)
+        if not self._path_exists(node, exists_only=exists_only):
             return True, float("inf")
-        if recipe.existence_check:
+        if recipe.existence_check and exists_only:
             self._update_ts(node)
             return False, float("inf")
 
@@ -318,7 +337,7 @@ class MakeCommand:
         else:
             mtime = path.stat().st_mtime
 
-        if recipe.exists_only:
+        if exists_only:
             return False, mtime
 
         if not node.requires:
@@ -328,10 +347,18 @@ class MakeCommand:
             )
             raise ValueError(msg)
 
-        if any(child.should_build for child in node.requires):
+        tracked_requires = [
+            child
+            for child in node.requires
+            if node.requirement_exists_only.get(child) is not True
+        ]
+        if not tracked_requires:
+            return False, mtime
+
+        if any(child.should_build for child in tracked_requires):
             return True, mtime
 
-        req_ts = max(child.timestamp for child in node.requires)
+        req_ts = max(child.timestamp for child in tracked_requires)
         return req_ts > mtime, mtime
 
     def _print_reasons(self, recipe: Recipe, options: set[str]) -> Iterator[bool]:
