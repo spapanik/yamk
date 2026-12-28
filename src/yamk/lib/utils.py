@@ -475,7 +475,11 @@ def flatten_vars(variables: Variables, base_dir: Path) -> FlatVariables:
                 continue
             if "strong" in options:
                 strong_keys.add(key)
-            value = raw_value if var_type == "implicit" else parser.evaluate(raw_value)
+            value = (
+                raw_value
+                if var_type == "implicit" and key == ".requirements"
+                else parser.evaluate(raw_value)
+            )
             output[key] = value
     return output
 
