@@ -267,6 +267,55 @@ requires = [
     {target = "missing.txt", exists_only = true},
 ]
 commands = ["echo missing"]
+
+[dup_normal_first]
+requires = [
+    "shared_req",
+    {target = "shared_req", exists_only = true},
+]
+commands = ["echo dup_normal_first"]
+
+[dup_exists_only_first]
+requires = [
+    {target = "shared_req", exists_only = true},
+    "shared_req",
+]
+commands = ["echo dup_exists_only_first"]
+
+[escaped_req_consumer]
+phony = true
+requires = [
+    "a_$${x}",
+    {target = "$${x}", exists_only = true},
+]
+commands = ["echo '${.requirements}'"]
+
+[phony_check_no_flag]
+phony = true
+existence_check = {command = "check_cmd", stdout = "ok"}
+commands = ["echo build_phony_check_no_flag"]
+
+[consumer_phony_check_exists_only]
+phony = true
+requires = [
+    {target = "phony_check_no_flag", exists_only = true},
+]
+commands = ["echo consumer_phony_check_exists_only"]
+
+[phony_check_strict]
+phony = true
+exists_only = true
+keep_ts = true
+existence_check = {command = "check_cmd", stdout = "ok"}
+requires = ["source_file"]
+commands = ["echo build_phony_check_strict"]
+
+[consumer_phony_check_strict]
+phony = true
+requires = [
+    {target = "phony_check_strict", exists_only = false},
+]
+commands = ["echo consumer_phony_check_strict"]
 """
 
 
@@ -417,3 +466,146 @@ def test_requirement_exists_only_missing_plain_file_raises(tmp_path: Path) -> No
     make_command = get_make_command(cookbook=cookbook, target="missing_plain_consumer")
     with pytest.raises(ValueError, match=r"No recipe to build .*missing\.txt"):
         make_command.make()
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_duplicate_requirement_first_entry_wins_normal_first(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("dup_normal_first"), 10)
+    _touch_with_mtime(tmp_path.joinpath("shared_req"), 20)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="dup_normal_first")
+    with pytest.warns(RuntimeWarning, match="only the first will be considered"):
+        make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo shared", **make_command.subprocess_kwargs),
+        mock.call("echo dup_normal_first", **make_command.subprocess_kwargs),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_duplicate_requirement_first_entry_wins_exists_only_first(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("dup_exists_only_first"), 10)
+    _touch_with_mtime(tmp_path.joinpath("shared_req"), 20)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="dup_exists_only_first")
+    with pytest.warns(RuntimeWarning, match="only the first will be considered"):
+        make_command.make()
+    assert runner.call_count == 0
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_escaped_var_in_requirements_is_not_double_expanded(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("a_${x}"), 10)
+    _touch_with_mtime(tmp_path.joinpath("${x}"), 10)
+
+    make_command = get_make_command(cookbook=cookbook, target="escaped_req_consumer")
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo 'a_${x} ${x}'", **make_command.subprocess_kwargs)
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run")
+def test_phony_existence_check_with_edge_exists_only_true(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    runner.return_value = mock.MagicMock(stdout="ok", stderr="", returncode=0)
+
+    make_command = get_make_command(
+        cookbook=cookbook, target="consumer_phony_check_exists_only"
+    )
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call(
+            "check_cmd",
+            capture_output=True,
+            text=True,
+            **make_command.subprocess_kwargs,
+        ),
+        mock.call(
+            "echo consumer_phony_check_exists_only", **make_command.subprocess_kwargs
+        ),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run")
+def test_phony_existence_check_with_edge_exists_only_false_rebuilds_when_stale(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    runner.return_value = mock.MagicMock(stdout="ok", stderr="", returncode=0)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(
+        cookbook=cookbook, target="consumer_phony_check_strict"
+    )
+    make_command.phony_dir.mkdir(exist_ok=True)
+    _touch_with_mtime(make_command.phony_dir.joinpath("phony_check_strict"), 20)
+
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call(
+            "check_cmd",
+            capture_output=True,
+            text=True,
+            **make_command.subprocess_kwargs,
+        ),
+        mock.call("echo build_phony_check_strict", **make_command.subprocess_kwargs),
+        mock.call("echo consumer_phony_check_strict", **make_command.subprocess_kwargs),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run")
+def test_phony_existence_check_with_edge_exists_only_false_skips_when_fresh(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    runner.return_value = mock.MagicMock(stdout="ok", stderr="", returncode=0)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 10)
+
+    make_command = get_make_command(
+        cookbook=cookbook, target="consumer_phony_check_strict"
+    )
+    make_command.phony_dir.mkdir(exist_ok=True)
+    _touch_with_mtime(make_command.phony_dir.joinpath("phony_check_strict"), 20)
+
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call(
+            "check_cmd",
+            capture_output=True,
+            text=True,
+            **make_command.subprocess_kwargs,
+        ),
+        mock.call("echo consumer_phony_check_strict", **make_command.subprocess_kwargs),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run")
+def test_phony_existence_check_with_edge_exists_only_false_rebuilds_without_ts(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    runner.return_value = mock.MagicMock(stdout="ok", stderr="", returncode=0)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 10)
+
+    make_command = get_make_command(
+        cookbook=cookbook, target="consumer_phony_check_strict"
+    )
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo build_phony_check_strict", **make_command.subprocess_kwargs),
+        mock.call("echo consumer_phony_check_strict", **make_command.subprocess_kwargs),
+    ]

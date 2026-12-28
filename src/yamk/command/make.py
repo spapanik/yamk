@@ -162,7 +162,6 @@ class MakeCommand:
             _, target_node = unprocessed.popitem()
             dag.add_node(target_node)
             target_recipe = cast("Recipe", target_node.recipe)
-            target_recipe.requires.reverse()
             for index, raw_requirement in enumerate(target_recipe.requires):
                 recipe = self._extract_recipe(raw_requirement.target)
                 if recipe is None:
@@ -190,6 +189,7 @@ class MakeCommand:
                 target_node.add_requirement(
                     node, exists_only=raw_requirement.exists_only
                 )
+            target_node.requires.reverse()
 
         dag.sort()
         self._mark_unchanged(dag)
@@ -287,16 +287,18 @@ class MakeCommand:
 
         return self._phony_path(node.target)
 
-    def _path_exists(self, node: Node) -> bool:
+    def _path_exists(self, node: Node, *, exists_only: bool) -> bool:
         recipe = node.recipe
         path = self._path(node)
         if recipe is not None and recipe.existence_check:
             if not recipe.phony:
                 msg = "Existence commands need to be phony"
                 raise ValueError(msg)
-            if not recipe.exists_only:
+            if not recipe.exists_only and not exists_only:
                 msg = "Existence commands need exists_only"
                 raise ValueError(msg)
+            if not exists_only:
+                return path.exists() and self._check_command(recipe.existence_check)
             return self._check_command(recipe.existence_check)
 
         return path.exists()
@@ -321,9 +323,10 @@ class MakeCommand:
             return True, float("inf")
         if recipe.phony and recipe.target in self.up_to_date:
             return False, float("inf")
-        if not self._path_exists(node):
+        exists_only = self._is_exists_only(node, recipe)
+        if not self._path_exists(node, exists_only=exists_only):
             return True, float("inf")
-        if recipe.existence_check:
+        if recipe.existence_check and exists_only:
             self._update_ts(node)
             return False, float("inf")
 
@@ -334,7 +337,7 @@ class MakeCommand:
         else:
             mtime = path.stat().st_mtime
 
-        if self._is_exists_only(node, recipe):
+        if exists_only:
             return False, mtime
 
         if not node.requires:
