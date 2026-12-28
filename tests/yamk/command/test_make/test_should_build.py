@@ -1,5 +1,8 @@
 import os
+from pathlib import Path
 from unittest import mock
+
+import pytest
 
 from tests.helpers import get_make_command, runner_exit_success
 
@@ -200,3 +203,217 @@ def test_make_nested_requires(runner: mock.MagicMock) -> None:
         mock.call("echo two", **make_command.subprocess_kwargs),
     ]
     assert sorted(runner.call_args_list) == sorted(calls)
+
+
+REQUIREMENT_EXISTS_ONLY_TOML = """\
+["$globals"]
+version = "8.1"
+
+[shared_req]
+requires = ["source_file"]
+commands = ["echo shared"]
+
+[exists_only_target]
+exists_only = true
+requires = ["source_file"]
+commands = ["echo exists_only_target"]
+
+[consumer_exists_only]
+requires = [
+    {target = "shared_req", exists_only = true},
+]
+commands = ["echo consumer_exists_only"]
+
+[consumer_normal]
+requires = ["shared_req"]
+commands = ["echo consumer_normal"]
+
+[both]
+phony = true
+requires = ["consumer_exists_only", "consumer_normal"]
+commands = ["echo both"]
+
+[strict_consumer]
+requires = [
+    {target = "exists_only_target", exists_only = false},
+]
+commands = ["echo strict_consumer"]
+
+[plain_consumer]
+requires = [
+    {target = "plain.txt", exists_only = true},
+]
+commands = ["echo plain_consumer"]
+
+[mixed_consumer]
+requires = [
+    "normal_dep",
+    {target = "plain.txt", exists_only = true},
+]
+commands = ["echo mixed_consumer"]
+
+[var_consumer]
+phony = true
+requires = [
+    {target = "${req_var}", exists_only = true},
+]
+commands = ["echo '${.requirements}'"]
+
+[var_consumer.vars]
+req_var = "plain.txt"
+
+[missing_plain_consumer]
+requires = [
+    {target = "missing.txt", exists_only = true},
+]
+commands = ["echo missing"]
+"""
+
+
+def _write_toml_cookbook(tmp_path: Path) -> Path:
+    cookbook = tmp_path.joinpath("cookbook.toml")
+    cookbook.write_text(REQUIREMENT_EXISTS_ONLY_TOML, encoding="utf-8")
+    return cookbook
+
+
+def _touch_with_mtime(path: Path, mtime: int) -> None:
+    path.touch()
+    os.utime(path, times=(mtime, mtime))
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_skips_existing_stale_requirement(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("consumer_exists_only"), 10)
+    _touch_with_mtime(tmp_path.joinpath("shared_req"), 20)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="consumer_exists_only")
+    make_command.make()
+    assert runner.call_count == 0
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_builds_consumer_without_rebuilding_existing_req(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("shared_req"), 20)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="consumer_exists_only")
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo consumer_exists_only", **make_command.subprocess_kwargs)
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_builds_missing_requirement(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="consumer_exists_only")
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo shared", **make_command.subprocess_kwargs),
+        mock.call("echo consumer_exists_only", **make_command.subprocess_kwargs),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_does_not_mutate_shared_target_in_same_dag(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("consumer_exists_only"), 10)
+    _touch_with_mtime(tmp_path.joinpath("consumer_normal"), 10)
+    _touch_with_mtime(tmp_path.joinpath("shared_req"), 20)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="both")
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo shared", **make_command.subprocess_kwargs),
+        mock.call("echo consumer_normal", **make_command.subprocess_kwargs),
+        mock.call("echo both", **make_command.subprocess_kwargs),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_false_overrides_target_exists_only(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("strict_consumer"), 10)
+    _touch_with_mtime(tmp_path.joinpath("exists_only_target"), 20)
+    _touch_with_mtime(tmp_path.joinpath("source_file"), 30)
+
+    make_command = get_make_command(cookbook=cookbook, target="strict_consumer")
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo exists_only_target", **make_command.subprocess_kwargs),
+        mock.call("echo strict_consumer", **make_command.subprocess_kwargs),
+    ]
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_with_plain_file_ignores_newer_mtime(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("plain_consumer"), 10)
+    _touch_with_mtime(tmp_path.joinpath("plain.txt"), 20)
+
+    make_command = get_make_command(cookbook=cookbook, target="plain_consumer")
+    make_command.make()
+    assert runner.call_count == 0
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+@pytest.mark.parametrize(
+    ("normal_dep_mtime", "expected_calls"),
+    [
+        (5, 0),
+        (15, 1),
+    ],
+)
+def test_requirement_exists_only_mixed_with_normal_requirement(
+    runner: mock.MagicMock,
+    tmp_path: Path,
+    normal_dep_mtime: int,
+    expected_calls: int,
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("mixed_consumer"), 10)
+    _touch_with_mtime(tmp_path.joinpath("normal_dep"), normal_dep_mtime)
+    _touch_with_mtime(tmp_path.joinpath("plain.txt"), 20)
+
+    make_command = get_make_command(cookbook=cookbook, target="mixed_consumer")
+    make_command.make()
+    assert runner.call_count == expected_calls
+
+
+@mock.patch("yamk.command.make.subprocess.run", new_callable=runner_exit_success)
+def test_requirement_exists_only_implicit_requirements_var(
+    runner: mock.MagicMock, tmp_path: Path
+) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    _touch_with_mtime(tmp_path.joinpath("plain.txt"), 10)
+
+    make_command = get_make_command(cookbook=cookbook, target="var_consumer")
+    make_command.make()
+    assert runner.call_args_list == [
+        mock.call("echo 'plain.txt'", **make_command.subprocess_kwargs)
+    ]
+
+
+def test_requirement_exists_only_missing_plain_file_raises(tmp_path: Path) -> None:
+    cookbook = _write_toml_cookbook(tmp_path)
+    make_command = get_make_command(cookbook=cookbook, target="missing_plain_consumer")
+    with pytest.raises(ValueError, match=r"No recipe to build .*missing\.txt"):
+        make_command.make()

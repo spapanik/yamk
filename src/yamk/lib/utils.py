@@ -37,6 +37,41 @@ SUPPORTED_FILE_EXTENSIONS = {
 }
 FlatVariables = dict[str, Any]
 Variables = dict[str, FlatVariables]
+REQUIREMENT_KEYS = frozenset({"target", "exists_only"})
+
+
+@dataclass(frozen=True)
+class Requirement:
+    target: str
+    exists_only: bool | None = None
+
+
+def parse_requirement(raw_requirement: object) -> Requirement:
+    if isinstance(raw_requirement, str):
+        return Requirement(target=raw_requirement)
+    if isinstance(raw_requirement, dict):
+        unknown_keys = set(raw_requirement) - REQUIREMENT_KEYS
+        if unknown_keys:
+            keys = ", ".join(sorted(map(str, unknown_keys)))
+            msg = f"Unknown requirement option(s): {keys}"
+            raise ValueError(msg)
+        if "target" not in raw_requirement:
+            msg = "Requirement mapping must contain a 'target' key"
+            raise ValueError(msg)
+        target = raw_requirement["target"]
+        if not isinstance(target, str):
+            msg = "Requirement 'target' must be a string"
+            raise TypeError(msg)
+        exists_only = raw_requirement.get("exists_only")
+        if exists_only is not None and not isinstance(exists_only, bool):
+            msg = "Requirement 'exists_only' must be a boolean"
+            raise TypeError(msg)
+        return Requirement(target=target, exists_only=exists_only)
+    msg = (
+        "Requirement must be a string or mapping, "
+        f"got {raw_requirement.__class__.__name__}"
+    )
+    raise TypeError(msg)
 
 
 class Recipe:
@@ -57,7 +92,8 @@ class Recipe:
         self._raw_recipe = raw_recipe
         self.base_dir = base_dir
         self.phony = raw_recipe.get("phony", False)
-        self.requires = raw_recipe.get("requires", [])
+        self._raw_requires = raw_recipe.get("requires", [])
+        self.requires: list[Requirement] = []
         self.commands = raw_recipe.get("commands", [])
         self.echo = raw_recipe.get("echo", False)
         self.regex = raw_recipe.get("regex", False)
@@ -83,7 +119,7 @@ class Recipe:
         if self._specified:
             temp_vars["implicit"] = {
                 ".target": self.target,
-                ".requirements": self.requires,
+                ".requirements": [],
                 ".extra": self.extra,
             }
             if self.regex:
@@ -133,7 +169,9 @@ class Recipe:
         return parser.evaluate(obj)
 
     def _re_evaluate(self) -> None:
-        self.requires = self._evaluate(self.requires)
+        evaluated_requires = self._evaluate(self._raw_requires)
+        self.requires = [parse_requirement(req) for req in evaluated_requires]
+        self.vars["implicit"][".requirements"] = [req.target for req in self.requires]
         self.commands = self._evaluate(self.commands)
         if self.existence_check is not None:
             self.existence_check = self._evaluate(self.existence_check)
@@ -226,6 +264,7 @@ class Node:
     should_build: bool
     required_by: set[Node]
     requires: list[Node]
+    requirement_exists_only: dict[Node, bool | None]
 
     def __init__(
         self, recipe: Recipe | None = None, *, target: str | None = None
@@ -234,6 +273,7 @@ class Node:
         self.target = cast("str", target if self.recipe is None else self.recipe.target)
         self.requires = []
         self.required_by = set()
+        self.requirement_exists_only = {}
 
     def __str__(self) -> str:
         return self.target
@@ -249,7 +289,7 @@ class Node:
     def __hash__(self) -> int:
         return hash(self.target)
 
-    def add_requirement(self, other: Node) -> None:
+    def add_requirement(self, other: Node, *, exists_only: bool | None = None) -> None:
         if other in self.requires:
             msg = (
                 f"`{other}` is included twice in `{self}` requirements, "
@@ -258,6 +298,7 @@ class Node:
             warnings.warn(msg, RuntimeWarning, stacklevel=3)
             return
         self.requires.append(other)
+        self.requirement_exists_only[other] = exists_only
         other.required_by.add(self)
 
 

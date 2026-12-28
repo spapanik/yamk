@@ -16,11 +16,15 @@ If set to true, it turns the target to a phony target.
 
 If set to true, it turns the target to a regex target.
 
-#### requires: array of strings (any)
+#### requires: array of strings or tables (any)
 
 An array of all the requirements for the target. The requirements that need to be built,
 are guaranteed to be built before the target. If there is a valid way to resolve the whole
 cookbook and keep them in order, then their order will be respected too.
+
+Each requirement can either be a target string or a table with `target` and an optional
+`exists_only` boolean (e.g. `{target = "requirement3", exists_only = true}` in TOML) to
+override `exists_only` for that specific requirement edge.
 
 #### commands: array of strings (any)
 
