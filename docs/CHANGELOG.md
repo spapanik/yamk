@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ## [Unreleased]
 
+### Added
+
+- Added `$globals.includes` to share recipes and variables across cookbooks, including their `.d` overrides.
+
 ## [8.2.0] - 2026-10-20
 
 ### Changed
