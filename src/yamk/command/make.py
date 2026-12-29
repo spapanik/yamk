@@ -8,17 +8,15 @@ import sys
 from time import sleep
 from typing import TYPE_CHECKING, Literal, cast
 
-from dj_settings import ConfigParser
 from pyutilkit.term import SGRCodes, SGROutput, SGRString
 from pyutilkit.timing import Stopwatch
 
-from yamk.__version__ import __version__
+from yamk.lib.cookbook import load_cookbook
 from yamk.lib.utils import (
     DAG,
     CommandReport,
     Node,
     Recipe,
-    Version,
     extract_options,
     human_readable_timestamp,
     print_reports,
@@ -63,12 +61,8 @@ class MakeCommand:
         self.base_dir = cookbook.parent
         self.phony_dir = self.base_dir.joinpath(".yamk")
         self.arg_vars = variables
-        parsed_cookbook = ConfigParser(cookbook, force_type=cookbook_type).data
-        self.globals = parsed_cookbook.pop("$globals", {})
-        self.version = self._get_version()
-        if self.version > Version.from_string(__version__):
-            msg = f"This cookbook requires an yamk >= v{self.version}"
-            raise RuntimeError(msg)
+        parsed_cookbook, self.version = load_cookbook(cookbook, cookbook_type)
+        self.globals = parsed_cookbook.pop("$globals")
         self.up_to_date = up_to_date
         self._parse_recipes(parsed_cookbook)
         self.subprocess_kwargs: SubprocessKwargs = {
@@ -355,11 +349,3 @@ class MakeCommand:
         SGROutput(
             [prefix, "`", SGRString(command, params=[SGRCodes.BOLD]), "`", suffix]
         ).print()
-
-    def _get_version(self) -> Version:
-        try:
-            version_str = self.globals["version"]
-        except KeyError:
-            msg = "This cookbook is missing the required $globals.version"
-            raise RuntimeError(msg) from None
-        return Version.from_string(version_str)

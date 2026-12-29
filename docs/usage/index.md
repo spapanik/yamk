@@ -34,11 +34,38 @@ but they are not targets: Aliases and meta-targets.
 A target starting with a single dollar sign is reserved by `yam` itself, for meta-targets.
 To use a normal target that starts with a dollar sign, use one more dollar sign, than what
 is needed, and `yam` will strip one of them and turn it into a normal target or an alias.
-Currently the only meta-target is `$globals`, that has 3 valid keys:
+The only meta-target is `$globals`. It supports four keys.
 
 - `vars`, which is the same as the key with the same name in targets, but weaker
 - `shell`, to override the default shell used to execute the commands
-- `version`, which is the minimum version of `yam` needed for the cookbook.
+- `version`, the minimum version of `yam` needed for the cookbook
+- `includes`, a list of other cookbooks to load
+
+#### Including cookbooks
+
+Use `includes` to share recipes and variables between projects.
+
+```toml title="cookbook.toml"
+["$globals"]
+version = "8.2"
+includes = [
+    "tasks/testing.toml",
+    { cookbook = "tasks/docker.yaml" },
+    { cookbook = "local.toml", allow_missing = true },
+]
+```
+
+Each path is relative to the cookbook that lists it. Each included cookbook
+loads its own overrides, such as `tasks/testing.toml.d/*.toml`, and can include
+other cookbooks. Commands still run in the main cookbook's directory.
+
+Later entries override earlier ones. The including cookbook takes precedence
+over all its includes. As with `.d` overrides, nested tables merge and lists
+such as `commands` are replaced in full.
+
+The main cookbook must declare `version`. Included files can omit it.
+Use `allow_missing = true` to skip a missing file. Errors in an existing file,
+missing required includes and circular includes still stop the build.
 
 ### Aliases
 
