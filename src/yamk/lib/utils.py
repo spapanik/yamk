@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from pyutilkit.timing import Timing
 
-    from yamk.lib.type_defs import ExistenceCheck, RawRecipe
+    from yamk.lib.type_defs import ExistenceCheck, RawRecipe, RequirementSpec
 
 T = TypeVar("T")
 VAR = re.compile(
@@ -37,6 +37,21 @@ SUPPORTED_FILE_EXTENSIONS = {
 }
 FlatVariables = dict[str, Any]
 Variables = dict[str, FlatVariables]
+
+
+def parse_requirement(value: object) -> RequirementSpec:
+    if isinstance(value, str):
+        return {"target": value}
+    if not isinstance(value, dict) or not isinstance(value.get("target"), str):
+        msg = "A requirement must be a string or a table with a string 'target'"
+        raise TypeError(msg)
+    if unknown := value.keys() - {"target", "recursive"}:
+        msg = f"Unknown requirement options: {', '.join(sorted(map(str, unknown)))}"
+        raise ValueError(msg)
+    if "recursive" in value and not isinstance(value["recursive"], bool):
+        msg = "The 'recursive' requirement option must be a boolean"
+        raise TypeError(msg)
+    return cast("RequirementSpec", value)
 
 
 class Recipe:
@@ -57,7 +72,7 @@ class Recipe:
         self._raw_recipe = raw_recipe
         self.base_dir = base_dir
         self.phony = raw_recipe.get("phony", False)
-        self.requires = raw_recipe.get("requires", [])
+        self.requires: list[RequirementSpec] = []
         self.commands = raw_recipe.get("commands", [])
         self.echo = raw_recipe.get("echo", False)
         self.regex = raw_recipe.get("regex", False)
@@ -83,7 +98,7 @@ class Recipe:
         if self._specified:
             temp_vars["implicit"] = {
                 ".target": self.target,
-                ".requirements": self.requires,
+                ".requirements": [],
                 ".extra": self.extra,
             }
             if self.regex:
@@ -133,7 +148,11 @@ class Recipe:
         return parser.evaluate(obj)
 
     def _re_evaluate(self) -> None:
-        self.requires = self._evaluate(self.requires)
+        requirements = self._evaluate(self._raw_recipe.get("requires", []))
+        self.requires = [parse_requirement(item) for item in requirements]
+        self.vars["implicit"][".requirements"] = [
+            item["target"] for item in self.requires
+        ]
         self.commands = self._evaluate(self.commands)
         if self.existence_check is not None:
             self.existence_check = self._evaluate(self.existence_check)
@@ -223,6 +242,7 @@ class Node:
     recipe: Recipe | None
     target: str
     timestamp: float
+    recursive_timestamp: float | None = None
     should_build: bool
     required_by: set[Node]
     requires: list[Node]
@@ -234,6 +254,7 @@ class Node:
         self.target = cast("str", target if self.recipe is None else self.recipe.target)
         self.requires = []
         self.required_by = set()
+        self.requirement_recursive: dict[Node, bool] = {}
 
     def __str__(self) -> str:
         return self.target
@@ -249,7 +270,7 @@ class Node:
     def __hash__(self) -> int:
         return hash(self.target)
 
-    def add_requirement(self, other: Node) -> None:
+    def add_requirement(self, other: Node, *, recursive: bool | None = None) -> None:
         if other in self.requires:
             msg = (
                 f"`{other}` is included twice in `{self}` requirements, "
@@ -258,6 +279,8 @@ class Node:
             warnings.warn(msg, RuntimeWarning, stacklevel=3)
             return
         self.requires.append(other)
+        if recursive is not None:
+            self.requirement_recursive[other] = recursive
         other.required_by.add(self)
 
 
@@ -434,7 +457,12 @@ def flatten_vars(variables: Variables, base_dir: Path) -> FlatVariables:
                 continue
             if "strong" in options:
                 strong_keys.add(key)
-            value = parser.evaluate(raw_value)
+            # Requirement names were already expanded when the recipe was specified.
+            value = (
+                raw_value
+                if var_type == "implicit" and key == ".requirements"
+                else parser.evaluate(raw_value)
+            )
             output[key] = value
     return output
 

@@ -16,11 +16,27 @@ If set to true, it turns the target to a phony target.
 
 If set to true, it turns the target to a regex target.
 
-#### requires: array of strings (any)
+#### requires: array of strings or tables (any)
 
 An array of all the requirements for the target. The requirements that need to be built,
 are guaranteed to be built before the target. If there is a valid way to resolve the whole
 cookbook and keep them in order, then their order will be respected too.
+
+To check a directory recursively for just one recipe, use a table with `target` and
+`recursive` in place of the target name. Both forms can appear in the same list.
+
+```toml
+[archive]
+requires = ["config.toml", { target = "src", recursive = true }]
+
+[index]
+requires = [{ target = "src", recursive = false }]
+```
+
+A change to `src/lib/module.py` can make `archive` out of date even when the timestamp of
+`src` itself hasn't changed. The `index` recipe checks only the directory's own timestamp.
+Omitting `recursive` uses the directory recipe's setting, which defaults to `false`.
+`${.requirements}` still contains just the target names, in the order listed.
 
 #### commands: array of strings (any)
 
@@ -49,9 +65,8 @@ If set to a non-empty string, it will execute this command to check if the phony
 
 #### recursive: boolean (file targets)
 
-This makes sense only for directories. In this case, if it's set to true, the timestamp of the
-directory is taken to be the maximum of all the timestamps of all files, at any depth, inside it.
-Otherwise, the timestamp of the target
+For a directory, `true` uses the newest timestamp among the directory itself and all its
+contents at any depth. The default is `false`, which uses the directory's own timestamp.
 
 #### update: boolean (file targets)
 
