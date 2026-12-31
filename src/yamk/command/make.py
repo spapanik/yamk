@@ -161,18 +161,16 @@ class MakeCommand:
             _, target_node = unprocessed.popitem()
             dag.add_node(target_node)
             target_recipe = cast("Recipe", target_node.recipe)
-            target_recipe.requires.reverse()
-            for index, raw_requirement in enumerate(target_recipe.requires):
-                recipe = self._extract_recipe(raw_requirement)
+            for spec in target_recipe.requires:
+                recipe = self._extract_recipe(spec["target"])
                 if recipe is None:
-                    requirement_path = self._file_path(raw_requirement)
+                    requirement_path = self._file_path(spec["target"])
                     requirement = requirement_path.as_posix()
                     if not requirement_path.exists():
                         msg = f"No recipe to build {requirement}"
                         raise ValueError(msg)
                 else:
                     requirement = cast("str", recipe.target)
-                target_recipe.requires[index] = requirement
 
                 if requirement in dag:
                     node = dag[requirement]
@@ -184,7 +182,8 @@ class MakeCommand:
                 else:
                     node = Node(recipe)
                     unprocessed[requirement] = node
-                target_node.add_requirement(node)
+                target_node.add_requirement(node, recursive=spec.get("recursive"))
+            target_node.requires.reverse()
 
         dag.sort()
         self._mark_unchanged(dag)
@@ -296,11 +295,26 @@ class MakeCommand:
 
         return path.exists()
 
+    def _mtime(self, node: Node, *, recursive: bool) -> float:
+        path = self._path(node)
+        if not recursive:
+            return path.stat().st_mtime
+        if node.recursive_timestamp is None:
+            node.recursive_timestamp = max(
+                p.stat().st_mtime for p in itertools.chain([path], path.rglob("*"))
+            )
+        return node.recursive_timestamp
+
+    def _requirement_timestamp(self, parent: Node, child: Node) -> float:
+        recursive = parent.requirement_recursive.get(child)
+        if recursive is None or (child.recipe is not None and child.recipe.phony):
+            return child.timestamp
+        return self._mtime(child, recursive=recursive)
+
     def _should_build(self, node: Node) -> tuple[bool, float]:
         recipe = node.recipe
-        path = self._path(node)
         if recipe is None:
-            return False, path.stat().st_mtime
+            return False, self._mtime(node, recursive=False)
         if self.force_make:
             return True, float("inf")
         if recipe.phony and recipe.target in self.up_to_date:
@@ -311,12 +325,7 @@ class MakeCommand:
             self._update_ts(node)
             return False, float("inf")
 
-        if not recipe.phony and recipe.recursive:
-            mtime = max(
-                p.stat().st_mtime for p in itertools.chain([path], path.rglob("*"))
-            )
-        else:
-            mtime = path.stat().st_mtime
+        mtime = self._mtime(node, recursive=not recipe.phony and recipe.recursive)
 
         if recipe.exists_only:
             return False, mtime
@@ -331,7 +340,9 @@ class MakeCommand:
         if any(child.should_build for child in node.requires):
             return True, mtime
 
-        req_ts = max(child.timestamp for child in node.requires)
+        req_ts = max(
+            self._requirement_timestamp(node, child) for child in node.requires
+        )
         return req_ts > mtime, mtime
 
     def _print_reasons(self, recipe: Recipe, options: set[str]) -> Iterator[bool]:

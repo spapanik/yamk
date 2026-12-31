@@ -23,17 +23,23 @@ class ExistenceCheck(TypedDict, total=False):
     stderr: str | None
 
 
+class RequirementSpec(TypedDict, total=False):
+    target: Required[str]
+    recursive: bool
+
+
 class RawRecipe(TypedDict, total=False):
     update: bool
     phony: bool
     echo: bool
     keep_ts: bool
     regex: bool
+    recursive: bool
     exists_only: bool
     allow_failures: bool
     alias: str
     existence_command: str
     existence_check: ExistenceCheck
-    requires: list[str]
+    requires: list[str | RequirementSpec]
     commands: list[str]
     vars: dict[str, str]
